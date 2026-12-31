@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EMBERGLASS — Siege of the Sunken Vale</title>
+  <meta name="description" content="EMBERGLASS: a small, fully playable 3D real-time strategy skirmish built with Three.js.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23061a21'/%3E%3Cpath d='M16 4l9 12-9 12-9-12z' fill='%2358f7d2'/%3E%3Cpath d='M16 10l4.5 6L16 22l-4.5-6z' fill='%23061a21'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas" aria-label="Emberglass battlefield"></canvas>
+    <div id="healthbars" aria-hidden="true"></div>
+    <div id="selection-box" class="selection-box" hidden></div>
+
+    <!-- In-game HUD -->
+    <div id="hud" class="hud hidden" aria-live="off">
+      <header id="topbar" class="hud-panel topbar">
+        <div class="brand-block">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <div>
+            <div class="brand-title">EMBERGLASS</div>
+            <div class="brand-sub">VERDANT CHORUS</div>
+          </div>
+        </div>
+        <div class="topbar-stats">
+          <div class="stat-pill lumen-pill" title="Lumen — gathered from aetherbloom crystals">
+            <span class="lumen-gem" aria-hidden="true"></span>
+            <span class="stat-label">LUMEN</span>
+            <strong id="res-lumen">250</strong>
+          </div>
+          <div class="stat-pill" title="Gleaners gathering for you">
+            <span class="stat-label">GLEANERS</span>
+            <strong id="res-workers">3</strong>
+          </div>
+          <div class="stat-pill" title="Combat units ready">
+            <span class="stat-label">GUARDIANS</span>
+            <strong id="res-army">2</strong>
+          </div>
+        </div>
+        <div class="topbar-wave">
+          <div class="wave-readout">
+            <span id="wave-label">First Cinderwake wave in</span>
+            <strong id="wave-timer">1:30</strong>
+          </div>
+          <div class="wave-sub"><span id="wave-count">Wave 0</span><span class="dot">·</span><span id="game-clock">0:00</span></div>
+        </div>
+        <div class="topbar-tools">
+          <button id="mute-btn" class="icon-btn" type="button" title="Toggle sound" aria-label="Toggle sound">SOUND ON</button>
+        </div>
+      </header>
+
+      <div id="wave-banner" class="wave-banner" hidden>
+        <div class="wave-banner-main">CINDERWAKE ASSAULT</div>
+        <div id="wave-banner-sub" class="wave-banner-sub">A raid is marching on your Heartwood</div>
+      </div>
+
+      <div id="toast" class="toast" hidden></div>
+
+      <div id="placement-hint" class="placement-hint" hidden>
+        <strong id="placement-name">Grovehall</strong>
+        <span>Left-click open ground to build · Right-click or Esc to cancel</span>
+      </div>
+
+      <aside id="minimap-panel" class="hud-panel minimap-panel">
+        <div class="panel-kicker"><span>VALE MAP</span><span id="minimap-coords">17 · 31</span></div>
+        <canvas id="minimap" width="380" height="380" aria-label="Minimap"></canvas>
+        <div class="minimap-legend">
+          <span><i class="leg leg-own"></i>Chorus</span>
+          <span><i class="leg leg-enemy"></i>Cinderwake</span>
+          <span><i class="leg leg-lumen"></i>Lumen</span>
+        </div>
+        <div class="minimap-help">Click to look · Right-click to move</div>
+      </aside>
+
+      <section id="selection-panel" class="hud-panel selection-panel" aria-live="polite">
+        <div id="selection-content" class="selection-content">
+          <div class="selection-empty">
+            <div class="empty-glyph">◇</div>
+            <div>
+              <strong>No selection</strong>
+              <span>Left-click a unit, building or crystal. Drag a box to gather a warband.</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="command-panel" class="hud-panel command-panel">
+        <div class="panel-kicker"><span>COMMANDS</span><span id="command-sub">Select a unit or structure</span></div>
+        <div id="command-grid" class="command-grid"></div>
+      </section>
+    </div>
+
+    <!-- Start screen -->
+    <div id="start-screen" class="overlay start-screen">
+      <div class="start-card">
+        <div class="start-eyebrow">A MICRO REAL-TIME STRATEGY SKIRMISH</div>
+        <h1 class="game-logo">EMBER<span>GLASS</span></h1>
+        <div class="game-tagline">Siege of the Sunken Vale</div>
+        <p class="lore">
+          In a twilight marsh of living crystal, the <b class="faction-player">Verdant Chorus</b> tends the aetherblooms while the
+          <b class="faction-enemy">Cinderwake</b> claws its way out of the deep. Gather Lumen, raise a warband, and shatter the
+          Cinder Core before your own Heartwood burns.
+        </p>
+        <div class="start-grid">
+          <div class="controls-card">
+            <h2>Field Manual</h2>
+            <ul class="controls-list">
+              <li><kbd>Left-click</kbd><span>Select a unit, structure or crystal</span></li>
+              <li><kbd>Drag</kbd><span>Box-select your units</span></li>
+              <li><kbd>Right-click</kbd><span>Move · attack · gather Lumen</span></li>
+              <li><span class="key-pair"><kbd>W A S D</kbd><em>/</em><kbd>↑ ↓ ← →</kbd></span><span>Pan camera (or push screen edges)</span></li>
+              <li><kbd>Mouse wheel</kbd><span>Zoom the camera</span></li>
+              <li><kbd>1 – 4</kbd><span>Trigger command-card buttons</span></li>
+              <li><kbd>Ctrl + Right-click</kbd><span>Attack-move selected units</span></li>
+              <li><kbd>Minimap</kbd><span>Click to look · right-click to move</span></li>
+              <li><kbd>Esc</kbd><span>Cancel placement / clear selection</span></li>
+            </ul>
+          </div>
+          <div class="mission-card">
+            <h2>Your Mission</h2>
+            <div class="objective-row"><span class="obj-icon obj-own">◆</span><div><strong>Protect the Heartwood</strong><small>If it falls, the vale is lost.</small></div></div>
+            <div class="objective-row"><span class="obj-icon obj-enemy">✦</span><div><strong>Destroy the Cinder Core</strong><small>Break the Cinderwake stronghold to win.</small></div></div>
+            <div class="objective-row"><span class="obj-icon obj-lumen">◇</span><div><strong>Gather Lumen</strong><small>Send Gleaners to blue aetherblooms; spend it on Grovehalls, Sunspires and units.</small></div></div>
+            <div class="warning-strip">First Cinderwake assault arrives at <b>1:30</b>. More waves follow every 36 seconds.</div>
+          </div>
+        </div>
+        <div class="start-actions">
+          <button id="start-btn" class="primary-btn" type="button">Begin Skirmish</button>
+          <span class="start-foot">Desktop browser · sound on · your first Gleaners are already harvesting</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Victory / defeat screen -->
+    <div id="end-screen" class="overlay end-screen hidden" role="dialog" aria-modal="true" aria-labelledby="end-title">
+      <div class="end-card">
+        <div id="end-eyebrow" class="start-eyebrow">THE VALE REMEMBERS</div>
+        <h2 id="end-title" class="end-title">VICTORY</h2>
+        <p id="end-subtitle" class="end-subtitle">The Cinder Core is dust. The aetherblooms sing again.</p>
+        <div class="end-stats">
+          <div><span>Battle time</span><strong id="end-time">0:00</strong></div>
+          <div><span>Waves endured</span><strong id="end-wave">0</strong></div>
+          <div><span>Units trained</span><strong id="end-trained">0</strong></div>
+          <div><span>Units lost</span><strong id="end-lost">0</strong></div>
+          <div><span>Enemy structures razed</span><strong id="end-razed">0</strong></div>
+        </div>
+        <button id="restart-btn" class="primary-btn" type="button">Restart Skirmish</button>
+        <div class="end-foot">A new vale, a new chance to break the Cinderwake.</div>
+      </div>
+    </div>
+
+    <div id="loading-screen" class="overlay loading-screen">
+      <div class="loading-glyph" aria-hidden="true"></div>
+      <p id="loading-text">Weaving the vale…</p>
+    </div>
+  </div>
+
+  <script>
+    // Friendly fallback if the pinned Three.js CDN module cannot be fetched.
+    window.addEventListener('error', function () {
+      if (window.game) return;
+      var el = document.getElementById('loading-text');
+      if (el) el.textContent = 'Could not load Three.js from the CDN. Check your connection and reload.';
+    }, true);
+  </script>
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
