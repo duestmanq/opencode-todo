@@ -1,0 +1,49 @@
+name: OpenCode todo
+
+on:
+  workflow_dispatch:
+    inputs:
+      prompt:
+        description: What OpenCode should build
+        required: true
+        type: string
+        default: >-
+          Build a small working todo list web app in the todo/ folder using plain HTML, CSS and JavaScript,
+          with no build step and no external dependencies. todo/index.html must work when opened directly in
+          a browser. Users can add a task, mark it complete and delete it, and tasks persist in localStorage.
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install OpenCode v2
+        run: |
+          curl -fsSL https://opencode.ai/v2/install | bash -s -- --version 2.7.0 --no-modify-path
+          echo "$HOME/.opencode/bin" >> "$GITHUB_PATH"
+          "$HOME/.opencode/bin/opencode" --version
+
+      - name: Build with DeepSeek
+        env:
+          PROMPT: ${{ inputs.prompt }}
+        run: opencode run --standalone --auto -m opencode/deepseek-v4.1-flash-free "$PROMPT"
+
+      - name: Commit to a new branch
+        run: |
+          branch="opencode/todo-$GITHUB_RUN_ID"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add -A
+          if git diff --cached --quiet "$GITHUB_SHA"; then
+            echo "::error::OpenCode changed nothing"
+            exit 1
+          fi
+          git diff --cached --quiet || git commit -m "feat: add todo app built by OpenCode"
+          git push origin "$branch"
+          echo "Pushed [$branch]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$branch)" >> "$GITHUB_STEP_SUMMARY"
