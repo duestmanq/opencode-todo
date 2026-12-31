@@ -1,4 +1,5 @@
 name: OpenCode todo
+run-name: OpenCode ${{ inputs.name }}
 
 on:
   workflow_dispatch:
@@ -11,6 +12,11 @@ on:
           Build a small working todo list web app in the todo/ folder using plain HTML, CSS and JavaScript,
           with no build step and no external dependencies. todo/index.html must work when opened directly in
           a browser. Users can add a task, mark it complete and delete it, and tasks persist in localStorage.
+      name:
+        description: Output folder, also used in the branch name
+        required: true
+        type: string
+        default: todo
 
 permissions:
   contents: write
@@ -18,7 +24,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
 
@@ -34,16 +40,18 @@ jobs:
         run: opencode run --standalone --auto -m opencode/deepseek-v4.1-flash-free "$PROMPT"
 
       - name: Commit to a new branch
+        env:
+          NAME: ${{ inputs.name }}
         run: |
-          branch="opencode/todo-$GITHUB_RUN_ID"
+          branch="opencode/$NAME-$GITHUB_RUN_ID"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
-          git add -A
+          git add -A -- "$NAME"
           if git diff --cached --quiet "$GITHUB_SHA"; then
             echo "::error::OpenCode changed nothing"
             exit 1
           fi
-          git diff --cached --quiet || git commit -m "feat: add todo app built by OpenCode"
+          git diff --cached --quiet || git commit -m "feat: update $NAME with OpenCode"
           git push origin "$branch"
           echo "Pushed [$branch]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$branch)" >> "$GITHUB_STEP_SUMMARY"
